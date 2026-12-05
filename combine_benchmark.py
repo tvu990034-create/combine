@@ -160,7 +160,8 @@ def run(data_path: Path, output: Path) -> dict:
         if prior.sum() < 500:
             continue
         base_dir_prior = directional_score(predictions["base_hgb"][prior])
-        failure_y = (base_dir_prior != np.where(returns[prior] > 0, 1, -1)).astype(int)
+        # A base decision is a failure when it does not clear the same round-trip cost.
+        failure_y = (base_dir_prior * returns[prior] * 10000.0 <= COST_BPS).astype(int)
         meta_x_prior = X.loc[prior, reverse_cols].copy()
         meta_x_prior["base_probability"] = predictions["base_hgb"][prior]
         meta_x_prior["base_margin"] = np.abs(predictions["base_hgb"][prior] - 0.5)
@@ -191,6 +192,13 @@ def run(data_path: Path, output: Path) -> dict:
                         predictions.get("base_hgb_latency", 0.0)))
     # Meta filter: thresholds are fixed ex ante, not optimized on test labels.
     meta_ok = eval_mask & np.isfinite(failure_prob)
+    # Matched-sample baselines compare policies on identical timestamps.
+    rows.append(metrics("base_hgb_matched_meta_sample", base_dir, returns, meta_ok,
+                        predictions.get("base_hgb_latency", 0.0)))
+    rows.append(metrics("soft_reverse_matched_meta_sample",
+                        directional_score(np.nan_to_num(predictions["soft_reverse"], nan=0.5)),
+                        returns, meta_ok & np.isfinite(predictions["soft_reverse"]),
+                        predictions.get("soft_reverse_latency", 0.0)))
     for threshold in (0.45, 0.55, 0.65):
         rows.append(metrics(f"stacked_failure_filter_p{threshold:.2f}",
                             base_dir, returns, meta_ok & (failure_prob < threshold),
