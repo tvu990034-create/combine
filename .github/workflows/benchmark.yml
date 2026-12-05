@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: combine-full-benchmark
+  cancel-in-progress: true
+
 jobs:
   benchmark:
     runs-on: ubuntu-latest
@@ -26,8 +30,10 @@ jobs:
         run: |
           test -s data/VN30F1M_5m.csv
           python -c "import pandas as pd; d=pd.read_csv('data/VN30F1M_5m.csv'); assert len(d) == 48664, len(d); print('rows:', len(d))"
-      - name: Run chronological workflow comparison
+      - name: Run broad workflow proxy benchmark
         run: python -m combine_benchmark --data data/VN30F1M_5m.csv --output reports
+      - name: Run exact saved-VNINDEX candidate integration benchmark
+        run: python -m vnindex_candidate_benchmark --data data/VN30F1M_5m.csv --output reports
       - name: Upload benchmark results
         if: always()
         uses: actions/upload-artifact@v4
