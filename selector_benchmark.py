@@ -609,7 +609,8 @@ def run(data_path: Path, output: Path) -> dict:
         "reverse_active": eval_reverse_active.astype(int),
         "reverse_volume_z20": reverse_volume_z20[oos_indices],
         "reverse_bb_z20": reverse_bb_z20[oos_indices],
-        **{f"direction_{name}": direction for name, (direction, _) in strategies.items()},\n        **{f"active_{name}": active.astype(int) for name, (_, active) in strategies.items()},
+        **{f"direction_{name}": direction for name, (direction, _) in strategies.items()},
+        **{f"active_{name}": active.astype(int) for name, (_, active) in strategies.items()},
     }).to_csv(output / "selector_predictions.csv", index=False)
     return result
 
