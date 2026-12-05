@@ -108,3 +108,15 @@ def test_stationary_bootstrap_requires_enough_paired_observations():
     ci = stationary_bootstrap_mean_ci(np.linspace(-1, 1, 200), reps=100, seed=4)
     assert len(ci) == 2
     assert ci[0] < ci[1]
+
+
+
+def test_development_oos_mask_excludes_warmup_and_frozen_final_ten_percent():
+    from selector_benchmark import build_oos_mask
+
+    folds = [(50, 60), (60, 70), (70, 80), (80, 90)]
+    mask = build_oos_mask(100, folds)
+    assert mask.sum() == 40
+    assert not mask[:50].any()
+    assert mask[50:90].all()
+    assert not mask[90:].any()
