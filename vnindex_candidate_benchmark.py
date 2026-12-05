@@ -16,6 +16,7 @@ from sklearn.preprocessing import StandardScaler
 COST_BPS = 2.0
 WARMUP_FRACTION = 0.50
 VALIDATION_WINDOWS = ((0.50, 0.60), (0.60, 0.70), (0.70, 0.80), (0.80, 0.90))
+N_FOLDS = len(VALIDATION_WINDOWS)
 BASE_FEATURE_GROUPS = {
     "returns": ["ret_1", "ret_2", "ret_3", "ret_6", "ret_12", "ret_24",
                 "ret_mean_5", "ret_mean_10", "ret_mean_20"],
