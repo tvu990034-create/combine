@@ -17,6 +17,8 @@ MIN_COVERAGE = 0.50
 SELECTOR_WINDOWS = (10, 25, 50)
 BOOTSTRAP_REPS = 2000
 BOOTSTRAP_BLOCK_TRADES = 5
+SOURCE_HISTORY_CUTOFF = pd.Timestamp("2026-10-28 06:00:00")
+EXPECTED_VNINDEX_SAMPLES = 44720
 
 # Exact saved VNINDEX checkpoint candidate, read from the research branch state.
 VNINDEX_CANDIDATE = {
@@ -418,6 +420,8 @@ def evaluate_fold_rows(
 
 def run(data_path: Path, output: Path) -> dict:
     bars = load_bars(data_path)
+    # Match the saved VNINDEX checkpoint: the external audit begins at this timestamp.
+    bars = bars.loc[bars["timestamp"] < SOURCE_HISTORY_CUTOFF].reset_index(drop=True)
     X, y, returns, timestamps, reverse_dir, reverse_volume_z20, reverse_bb_z20 = build_features_like_vnindex(bars)
     n = len(X)
     if n < 10000:
@@ -555,13 +559,16 @@ def run(data_path: Path, output: Path) -> dict:
         "decision": "at close of each completed bar t",
         "target": "next contiguous 5-minute bar open-to-close return",
         "round_trip_cost_bps": COST_BPS,
-        "data_rows": int(len(bars)),
+        "source_history_cutoff_exclusive": SOURCE_HISTORY_CUTOFF.isoformat(),
+        "data_rows_before_source_cutoff": int(len(bars)),
         "usable_decision_samples": int(n),
+        "matches_saved_vnindex_checkpoint_sample_count": bool(n == EXPECTED_VNINDEX_SAMPLES),
+        "expected_saved_vnindex_sample_count": EXPECTED_VNINDEX_SAMPLES,
         "development_oos_samples": total_oos,
         "development_oos_fraction": [0.50, 0.90],
         "development_oos_start": str(eval_times.iloc[0]),
         "development_oos_end": str(eval_times.iloc[-1]),
-        "frozen_final_10_percent": "not evaluated by this selector experiment",
+        "frozen_final_10_percent": "not evaluated; the selector uses the saved VNINDEX development window (50%-90%) before the source external-audit cutoff",
         "vnindex_native_candidate": {
             **VNINDEX_CANDIDATE,
             "source_state_sha": VNINDEX_SOURCE_STATE_SHA,
@@ -588,7 +595,7 @@ def run(data_path: Path, output: Path) -> dict:
         "limitations": [
             "This uses the exact saved VNINDEX ExtraTrees candidate and the exact selected REVERSE OD_vol_normal_price rule, not the complete dynamic REVERSE hybrid pipeline.",
             "The Reverse signal is sparse; its selector opportunity is limited to timestamps where both the Reverse rule and VNINDEX policy are active.",
-            "The OOS folds are historical development folds, not a fresh independent holdout. Earlier COMBINE experiments inspected the full historical period, so this is exploratory evidence only.",
+            "The OOS folds reproduce the VNINDEX pre-external-audit development window. Earlier COMBINE experiments inspected the full historical period, so this is exploratory evidence only and not a pristine independent holdout.",
             "The optimizer's final 10% is excluded from this selector run, but must not be called pristine after earlier full-history COMBINE experiments.",
             "OHLCV returns and 2 bps costs are approximations; no bid/ask, order book, slippage, or broker fills are available.",
             "A positive relative improvement does not automatically imply profitability; a selector is not promoted unless all predeclared gates pass.",
