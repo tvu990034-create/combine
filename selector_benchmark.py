@@ -427,7 +427,7 @@ def evaluate_fold_rows(
         for name, (directions, active) in strategies.items():
             rows.append(score_metrics(
                 f"{name}_fold_{fold_no}",
-                directions[sl], returns[sl], active[sl],
+                directions[sl], oos_returns[sl], active[sl],
                 end - start, fold_times,
             ))
     return rows
