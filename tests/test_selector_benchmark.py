@@ -120,3 +120,25 @@ def test_development_oos_mask_excludes_warmup_and_frozen_final_ten_percent():
     assert not mask[:50].any()
     assert mask[50:90].all()
     assert not mask[90:].any()
+
+
+
+def test_fold_report_uses_oos_aligned_returns_not_full_history():
+    from selector_benchmark import evaluate_fold_rows
+
+    full_times = pd.Series(pd.date_range("2025-01-01", periods=8, freq="5min"))
+    oos_returns = np.array([0.001, -0.001, 0.004, -0.004])
+    directions = np.ones(4, dtype=int)
+    active = np.ones(4, dtype=bool)
+    rows = evaluate_fold_rows(
+        [(2, 4), (4, 6)],
+        full_times,
+        oos_returns,
+        2,
+        {"test_policy": (directions, active)},
+    )
+    assert len(rows) == 2
+    assert rows[0]["trades"] == 2
+    assert rows[0]["expectancy_bps"] == -2.0
+    assert rows[1]["trades"] == 2
+    assert rows[1]["expectancy_bps"] == -2.0
