@@ -75,7 +75,7 @@ def load_bars(path: Path) -> pd.DataFrame:
     return df
 
 
-def build_features_like_vnindex(df: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, pd.Series, np.ndarray]:
+def build_features_like_vnindex(df: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, pd.Series, np.ndarray, np.ndarray, np.ndarray]:
     """Port of VNINDEX build_features plus the exact selected REVERSE score."""
     o = df["open"].astype(float)
     h = df["high"].astype(float)
@@ -609,7 +609,7 @@ def run(data_path: Path, output: Path) -> dict:
         "reverse_active": eval_reverse_active.astype(int),
         "reverse_volume_z20": reverse_volume_z20[oos_indices],
         "reverse_bb_z20": reverse_bb_z20[oos_indices],
-        **{name: direction for name, (direction, _) in strategies.items()},
+        **{f"direction_{name}": direction for name, (direction, _) in strategies.items()},\n        **{f"active_{name}": active.astype(int) for name, (_, active) in strategies.items()},
     }).to_csv(output / "selector_predictions.csv", index=False)
     return result
 
