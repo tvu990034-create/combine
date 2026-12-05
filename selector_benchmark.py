@@ -361,15 +361,20 @@ def stationary_bootstrap_mean_ci(values: np.ndarray, reps: int = BOOTSTRAP_REPS,
     rng = np.random.default_rng(seed)
     p_restart = 1.0 / max(1, expected_block)
     means = np.empty(reps, dtype=float)
-    for b in range(reps):
-        indices = np.empty(n, dtype=int)
-        indices[0] = rng.integers(0, n)
+    # Vectorize across replications and process small batches to bound memory.
+    batch_size = 250
+    for start in range(0, reps, batch_size):
+        stop = min(reps, start + batch_size)
+        batch_n = stop - start
+        indices = np.empty((batch_n, n), dtype=np.int32)
+        indices[:, 0] = rng.integers(0, n, size=batch_n)
         for j in range(1, n):
-            if rng.random() < p_restart:
-                indices[j] = rng.integers(0, n)
-            else:
-                indices[j] = (indices[j - 1] + 1) % n
-        means[b] = float(x[indices].mean())
+            restart = rng.random(batch_n) < p_restart
+            new_starts = rng.integers(0, n, size=batch_n)
+            indices[:, j] = np.where(
+                restart, new_starts, (indices[:, j - 1] + 1) % n
+            )
+        means[start:stop] = x[indices].mean(axis=1)
     lo, hi = np.quantile(means, [0.025, 0.975])
     return [float(lo), float(hi)]
 
