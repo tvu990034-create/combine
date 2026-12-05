@@ -403,10 +403,20 @@ def paired_comparison(
     }
 
 
+def build_oos_mask(n: int, fold_ranges: list[tuple[int, int]]) -> np.ndarray:
+    """Include only the four predeclared development validation folds."""
+    mask = np.zeros(n, dtype=bool)
+    for start, end in fold_ranges:
+        if not (0 <= start < end <= n):
+            raise ValueError(f"Invalid validation range: {(start, end)} for n={n}")
+        mask[start:end] = True
+    return mask
+
+
 def evaluate_fold_rows(
     fold_ranges: list[tuple[int, int]],
     timestamps: pd.Series,
-    returns: np.ndarray,
+    oos_returns: np.ndarray,
     oos_start: int,
     strategies: dict[str, tuple[np.ndarray, np.ndarray]],
 ) -> list[dict]:
@@ -465,7 +475,7 @@ def run(data_path: Path, output: Path) -> dict:
         single_row_latency_ms.append((time.perf_counter() - t0) * 1000.0 / 30.0)
 
     # Selector metrics only cover the optimizer's original 50%-90% development folds.
-    oos_indices = np.arange(n) >= oos_start
+    oos_indices = build_oos_mask(n, fold_ranges)
     eval_returns = returns[oos_indices]
     eval_times = timestamps.loc[oos_indices].reset_index(drop=True)
     eval_base_probability = base_probability[oos_indices]
@@ -519,7 +529,7 @@ def run(data_path: Path, output: Path) -> dict:
         ))
 
     fold_results = evaluate_fold_rows(
-        fold_ranges, timestamps, returns, oos_start, strategies
+        fold_ranges, timestamps, eval_returns, oos_start, strategies
     )
 
     # A selector is not promoted merely for beating the baseline by point estimate.
