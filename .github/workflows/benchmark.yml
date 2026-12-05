@@ -1,4 +1,4 @@
-name: COMBINE workflow benchmark
+name: COMBINE native predictor selector benchmark
 
 on:
   push:
@@ -9,11 +9,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: combine-full-benchmark
+  group: combine-native-selector
   cancel-in-progress: true
 
 jobs:
-  benchmark:
+  selector:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -25,19 +25,22 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install dependencies
-        run: pip install -r requirements.txt
-      - name: Verify frozen source dataset
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+      - name: Test causal selector logic
+        run: pytest -q
+      - name: Verify frozen OHLCV snapshot
         run: |
           test -s data/VN30F1M_5m.csv
           python -c "import pandas as pd; d=pd.read_csv('data/VN30F1M_5m.csv'); assert len(d) == 48664, len(d); print('rows:', len(d))"
-      - name: Run broad workflow proxy benchmark
-        run: python -m combine_benchmark --data data/VN30F1M_5m.csv --output reports
-      - name: Run exact saved-VNINDEX candidate integration benchmark
-        run: python -m vnindex_candidate_benchmark --data data/VN30F1M_5m.csv --output reports
-      - name: Upload benchmark results
+      - name: Run native VNINDEX versus REVERSE selector
+        run: python -m selector_benchmark --data data/VN30F1M_5m.csv --output reports
+      - name: Upload selector evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: combine-benchmark-results
+          name: combine-native-selector-results
           path: reports/
           if-no-files-found: warn
+          retention-days: 90
